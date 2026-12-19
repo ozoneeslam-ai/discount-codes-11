@@ -1,0 +1,464 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f5f6fb">
+<title>أكواد الخصم • Discount Codes</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+:root{
+  color-scheme:light;
+  --bg:#f5f6fb;--card:#fff;--text:#202437;--muted:#6e7488;--line:#e5e7ef;
+  --primary:#5146e5;--soft:#eeedff;--danger:#d9364f;--green:#16845b;
+  --shadow:0 8px 28px #2024370d;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;padding:24px 16px 60px}
+main{max-width:1160px;margin:auto}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+h1{font-size:clamp(22px,3.5vw,30px);margin:0 0 4px}
+.sub{color:var(--muted);font-size:13px}
+.actions-top{display:flex;gap:8px;flex-wrap:wrap}
+button,.file-label{
+  border:1px solid var(--line);background:#fff;color:var(--text);border-radius:11px;
+  padding:9px 13px;font:inherit;font-size:13px;cursor:pointer;display:inline-flex;align-items:center;gap:6px
+}
+button.primary{background:var(--primary);border-color:var(--primary);color:#fff}
+button.danger{color:var(--danger)}
+button:disabled{opacity:.5;cursor:not-allowed}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;box-shadow:var(--shadow);margin-bottom:16px}
+.kpi-bar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;font-size:13px;color:var(--muted)}
+.kpi{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:6px 11px}
+.kpi strong{color:var(--text)}
+input[type=search],input[type=text],input[type=number],select{
+  width:100%;border:1px solid var(--line);border-radius:11px;background:#fff;
+  padding:11px 13px;font:inherit;color:var(--text)
+}
+input:focus,select:focus{outline:3px solid #5146e522;border-color:var(--primary)}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.chip{padding:7px 12px;border-radius:999px;font-size:13px}
+.chip.active{background:var(--soft);border-color:var(--primary);color:var(--primary);font-weight:700}
+.status{font-size:13px;margin-top:10px;min-height:18px;color:var(--muted)}
+.status.ok{color:var(--green)}.status.err{color:var(--danger)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(255px,1fr));gap:12px}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px;box-shadow:var(--shadow)}
+.head{display:flex;align-items:center;gap:10px}
+.avatar{width:38px;height:38px;border-radius:12px;background:var(--soft);color:var(--primary);display:grid;place-items:center;font-weight:800;flex-shrink:0}
+.name-ar{font-weight:800;font-size:15px}
+.name-en{color:var(--muted);font-size:12px;direction:ltr;text-align:right}
+.code-row{display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--bg);border:1px dashed var(--line);border-radius:11px;padding:8px 10px}
+.code-val{font:800 14px ui-monospace,monospace;color:var(--primary);direction:ltr}
+.meta{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+.badge{padding:3px 8px;border-radius:999px;background:#eaf7f1;color:var(--green);font-weight:700}
+.badge.off{background:#fdecef;color:var(--danger)}
+.card-actions{display:flex;gap:6px;border-top:1px solid var(--line);padding-top:9px}
+.card-actions button{flex:1;padding:7px 8px;font-size:12px}
+.modal-backdrop{position:fixed;inset:0;background:#12162666;display:none;place-items:center;padding:16px;z-index:50}
+.modal-backdrop.open{display:grid}
+.modal{background:#fff;border:1px solid var(--line);border-radius:18px;padding:18px;width:min(540px,100%);box-shadow:0 20px 50px #0003}
+.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+.field label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px}
+#file{display:none}
+@media(max-width:600px){.fields{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+  <header class="top">
+    <div>
+      <h1>🏷️ أكواد الخصم • Discount Codes</h1>
+      <div class="sub">مزامنة مشتركة عبر Supabase مع بذر تلقائي لبيانات الورقة عند أول تشغيل</div>
+    </div>
+    <div class="actions-top">
+      <button class="primary" id="addBtn">＋ إضافة كود</button>
+      <button id="settingsBtn">⚙️ الإعدادات</button>
+    </div>
+  </header>
+
+  <section class="panel">
+    <div class="kpi-bar">
+      <div class="kpi">النتائج: <strong id="countLbl">0</strong></div>
+      <div class="kpi">إجمالي النسخ: <strong id="usageLbl">0</strong></div>
+      <div class="kpi">الحالة: <strong id="connLbl">جارٍ التحقق…</strong></div>
+    </div>
+    <input id="q" type="search" placeholder="ابحث بالاسم العربي أو الإنجليزي أو الكود (مثال: عايدة، Aida، MRH، سارة)…" autocomplete="off">
+    <div class="filters" id="filters">
+      <button class="chip active" data-filter="all">الكل</button>
+      <button class="chip" data-filter="top">الأكثر استخداماً</button>
+      <button class="chip" data-filter="beauty">مكياج وعناية</button>
+      <button class="chip" data-filter="fashion">أزياء وموضة</button>
+      <button class="chip" data-filter="tech">تكنولوجيا</button>
+    </div>
+    <div class="actions-top" style="margin-top:12px">
+      <button id="exportBtn">⬇ تصدير Excel</button>
+      <label class="file-label" for="file">⬆ استيراد Excel / CSV</label>
+      <input id="file" type="file" accept=".xlsx,.xls,.csv">
+      <button id="seedBtn">🌱 إعادة رفع بيانات الورقة (إذا فارغ)</button>
+      <button id="refreshBtn">↻ تحديث</button>
+    </div>
+    <div id="status" class="status" role="status" aria-live="polite"></div>
+  </section>
+
+  <section id="grid" class="grid" aria-live="polite"></section>
+</main>
+
+<!-- نافذة إضافة/تعديل كود -->
+<div class="modal-backdrop" id="editModal">
+  <div class="modal">
+    <h2 id="modalTitle" style="margin:0 0 6px;font-size:18px">إضافة كود خصم</h2>
+    <div class="fields">
+      <div class="field"><label>الاسم بالعربي</label><input id="fAr" type="text"></div>
+      <div class="field"><label>الاسم بالإنجليزية</label><input id="fEn" type="text" dir="ltr"></div>
+      <div class="field"><label>كود الخصم *</label><input id="fCode" type="text" dir="ltr"></div>
+      <div class="field"><label>نسبة الخصم %</label><input id="fPct" type="number" min="1" max="90" value="10"></div>
+      <div class="field"><label>التصنيف</label>
+        <select id="fCat">
+          <option value="beauty">مكياج وعناية</option>
+          <option value="fashion">أزياء وموضة</option>
+          <option value="tech">تكنولوجيا</option>
+        </select>
+      </div>
+      <div class="field"><label>الحالة</label>
+        <select id="fActive">
+          <option value="true">نشط</option>
+          <option value="false">متوقف</option>
+        </select>
+      </div>
+    </div>
+    <div class="actions-top" style="justify-content:flex-end">
+      <button id="saveBtn" class="primary">حفظ</button>
+      <button id="closeEditBtn">إلغاء</button>
+    </div>
+  </div>
+</div>
+
+<!-- نافذة إعدادات Supabase -->
+<div class="modal-backdrop" id="settingsModal">
+  <div class="modal">
+    <h2 style="margin:0 0 6px;font-size:18px">إعدادات Supabase المشتركة</h2>
+    <div class="sub">تُحفظ الإعدادات في هذا المتصفح، أو يمكنك تثبيتها مباشرة داخل الكود في GitHub.</div>
+    <div class="fields" style="grid-template-columns:1fr">
+      <div class="field"><label>Project URL</label><input id="sbUrl" type="text" dir="ltr" placeholder="https://xxxx.supabase.co"></div>
+      <div class="field"><label>anon / public key</label><input id="sbKey" type="text" dir="ltr" placeholder="eyJ..."></div>
+    </div>
+    <div class="actions-top" style="justify-content:flex-end">
+      <button id="saveSettingsBtn" class="primary">حفظ وربط</button>
+      <button id="closeSettingsBtn">إغلاق</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// اختياري: ضع مفاتيح Supabase هنا لتكون مدمجة لكل الأجهزة في GitHub Pages
+const DEFAULT_SUPABASE_URL = "PASTE_YOUR_SUPABASE_PROJECT_URL";
+const DEFAULT_SUPABASE_ANON_KEY = "PASTE_YOUR_SUPABASE_ANON_KEY";
+
+const SEED_CODES = [
+  {name_ar:"عايدة",name_en:"Aida",code:"MRH",discount_pct:15,category:"beauty",is_active:true,usage_count:0},
+  {name_ar:"نوال",name_en:"Nawal",code:"NK1",discount_pct:10,category:"fashion",is_active:true,usage_count:0},
+  {name_ar:"شروق",name_en:"Shuruq",code:"SH92C",discount_pct:20,category:"beauty",is_active:true,usage_count:0},
+  {name_ar:"أموي",name_en:"Amawi",code:"NOUT",discount_pct:10,category:"fashion",is_active:true,usage_count:0},
+  {name_ar:"نور",name_en:"Nour",code:"NOO",discount_pct:10,category:"beauty",is_active:true,usage_count:0},
+  {name_ar:"سارة",name_en:"Sara",code:"SARA10",discount_pct:15,category:"beauty",is_active:true,usage_count:0},
+  {name_ar:"خلود",name_en:"Kholoud",code:"ALWAYSON",discount_pct:10,category:"fashion",is_active:true,usage_count:0},
+  {name_ar:"علياء",name_en:"Aliah",code:"ALIA",discount_pct:10,category:"fashion",is_active:true,usage_count:0},
+  {name_ar:"سارة",name_en:"Sara",code:"T10",discount_pct:10,category:"beauty",is_active:true,usage_count:0},
+  {name_ar:"دعاء",name_en:"Duaa",code:"DLS10",discount_pct:10,category:"beauty",is_active:true,usage_count:0},
+  {name_ar:"أذاري",name_en:"Athari",code:"T1",discount_pct:10,category:"fashion",is_active:true,usage_count:0},
+  {name_ar:"خيال",name_en:"Khayal",code:"KHYAL",discount_pct:10,category:"beauty",is_active:true,usage_count:0},
+  {name_ar:"سارة",name_en:"Sara",code:"S999",discount_pct:10,category:"fashion",is_active:true,usage_count:0},
+  {name_ar:"زينة",name_en:"Zain",code:"ZN",discount_pct:10,category:"fashion",is_active:true,usage_count:0},
+  {name_ar:"رزان",name_en:"Razan",code:"NON",discount_pct:10,category:"beauty",is_active:true,usage_count:0},
+  {name_ar:"هبة",name_en:"Heba",code:"HEBA",discount_pct:10,category:"beauty",is_active:true,usage_count:0},
+  {name_ar:"غدير",name_en:"Ghadeer",code:"S91",discount_pct:10,category:"fashion",is_active:true,usage_count:0},
+  {name_ar:"حوراء",name_en:"Hawraa",code:"MHY",discount_pct:10,category:"beauty",is_active:true,usage_count:0},
+  {name_ar:"وضحى",name_en:"Wadha",code:"AL MIZN",discount_pct:10,category:"fashion",is_active:true,usage_count:0},
+  {name_ar:"زهراء",name_en:"Zahraa",code:"ZH",discount_pct:10,category:"beauty",is_active:true,usage_count:0},
+  {name_ar:"مريم",name_en:"Maryam",code:"MB",discount_pct:10,category:"fashion",is_active:true,usage_count:0},
+  {name_ar:"فاطمة",name_en:"Fatima",code:"TONI",discount_pct:10,category:"beauty",is_active:true,usage_count:0},
+  {name_ar:"عائشة",name_en:"Aisha",code:"AB95",discount_pct:10,category:"beauty",is_active:true,usage_count:0},
+  {name_ar:"أمل",name_en:"Amal",code:"NNL",discount_pct:10,category:"fashion",is_active:true,usage_count:0},
+  {name_ar:"شافية",name_en:"Shafia",code:"SNF10",discount_pct:10,category:"beauty",is_active:true,usage_count:0},
+  {name_ar:"دعاء",name_en:"Duaa",code:"DLNQA",discount_pct:10,category:"beauty",is_active:true,usage_count:0},
+  {name_ar:"هديل",name_en:"Hadeel",code:"HD",discount_pct:10,category:"fashion",is_active:true,usage_count:0},
+  {name_ar:"العنود",name_en:"Alanoud",code:"AS10",discount_pct:15,category:"fashion",is_active:true,usage_count:0},
+  {name_ar:"حصة",name_en:"Hessa",code:"HS",discount_pct:10,category:"fashion",is_active:true,usage_count:0},
+  {name_ar:"مروة",name_en:"Marwah",code:"MAR21",discount_pct:10,category:"tech",is_active:true,usage_count:0},
+  {name_ar:"علياء",name_en:"Aliah",code:"LOL",discount_pct:10,category:"fashion",is_active:true,usage_count:0},
+  {name_ar:"ألطاف",name_en:"Altaf",code:"928",discount_pct:10,category:"tech",is_active:true,usage_count:0},
+  {name_ar:"دانة",name_en:"Dana",code:"OMZ",discount_pct:10,category:"beauty",is_active:true,usage_count:0},
+  {name_ar:"فجر",name_en:"Fajer",code:"FJR10",discount_pct:10,category:"tech",is_active:true,usage_count:0}
+];
+
+const $ = id => document.getElementById(id);
+const norm = v => String(v ?? "").toLowerCase()
+  .replace(/[\u064B-\u065F\u0670\u0640]/g,"")
+  .replace(/[أإآٱ]/g,"ا").replace(/ة/g,"ه").replace(/ى/g,"ي")
+  .replace(/\s+/g," ").trim();
+
+let sb = null, rows = [], editingId = null, activeFilter = "all", channel = null;
+
+function setStatus(msg, type=""){ $("status").textContent = msg; $("status").className = "status " + type; }
+
+function getConfig(){
+  const url = (localStorage.getItem("sb_url") || DEFAULT_SUPABASE_URL).trim();
+  const key = (localStorage.getItem("sb_key") || DEFAULT_SUPABASE_ANON_KEY).trim();
+  const valid = url.startsWith("https://") && !url.includes("PASTE_") && !key.includes("PASTE_") && key.length > 20;
+  return { url, key, valid };
+}
+
+function render(){
+  const q = norm($("q").value);
+  let list = rows.filter(r => {
+    const matchQ = !q || [r.name_ar, r.name_en, r.code].some(x => norm(x).includes(q));
+    const matchCat = activeFilter === "all" || activeFilter === "top" || r.category === activeFilter;
+    return matchQ && matchCat;
+  });
+  if(activeFilter === "top") list = [...list].sort((a,b) => (b.usage_count||0) - (a.usage_count||0));
+
+  $("countLbl").textContent = `${list.length} / ${rows.length}`;
+  $("usageLbl").textContent = rows.reduce((s,r) => s + (Number(r.usage_count)||0), 0);
+
+  const grid = $("grid");
+  grid.replaceChildren();
+  if(!list.length){
+    grid.innerHTML = `<div class="panel" style="grid-column:1/-1;text-align:center;color:var(--muted)">لا توجد نتائج مطابقة.</div>`;
+    return;
+  }
+  for(const r of list){
+    const card = document.createElement("article");
+    card.className = "card";
+    const initial = (r.name_ar || r.name_en || "?").trim().slice(0,1);
+    card.innerHTML = `
+      <div class="head">
+        <div class="avatar">${initial}</div>
+        <div>
+          <div class="name-ar">${r.name_ar || r.name_en || "بدون اسم"}</div>
+          <div class="name-en">${r.name_en || ""}</div>
+        </div>
+      </div>
+      <div class="code-row">
+        <span class="code-val">${r.code}</span>
+        <button data-copy="${r.id}">نسخ</button>
+      </div>
+      <div class="meta">
+        <span class="badge ${r.is_active === false ? "off" : ""}">${r.is_active === false ? "متوقف" : "نشط"}</span>
+        <span>خصم ${r.discount_pct ?? 10}% • نسخ: ${r.usage_count ?? 0}</span>
+      </div>
+      <div class="card-actions">
+        <button data-edit="${r.id}">✏️ تعديل</button>
+        <button class="danger" data-del="${r.id}">🗑 حذف</button>
+      </div>`;
+    grid.append(card);
+  }
+}
+
+async function seedIfEmpty(force=false){
+  if(!sb) return;
+  const { data: existing, error } = await sb.from("discount_codes").select("id").limit(1);
+  if(error) throw error;
+  if(existing && existing.length && !force) return;
+  if(force && existing && existing.length){
+    setStatus("الجدول يحتوي على بيانات بالفعل؛ استخدم الاستيراد لإضافة المزيد.", "ok");
+    return;
+  }
+  setStatus("جارٍ رفع بيانات الورقة إلى Supabase لأول مرة…");
+  const { error: insErr } = await sb.from("discount_codes").insert(SEED_CODES);
+  if(insErr) throw insErr;
+  setStatus(`تمت إضافة ${SEED_CODES.length} كود من الورقة إلى قاعدة البيانات.`, "ok");
+}
+
+async function loadRows(){
+  if(!sb){
+    rows = JSON.parse(localStorage.getItem("local_codes_cache") || "null") || SEED_CODES.map((x,i)=>({...x,id:"local-"+i}));
+    $("connLbl").textContent = "محلي (غير مربوط بـ Supabase)";
+    render();
+    return;
+  }
+  $("connLbl").textContent = "جارٍ المزامنة…";
+  const { data, error } = await sb.from("discount_codes").select("*").order("created_at",{ascending:false});
+  if(error){
+    $("connLbl").textContent = "خطأ اتصال";
+    setStatus("تعذر التحميل من Supabase: " + error.message, "err");
+    return;
+  }
+  rows = data || [];
+  localStorage.setItem("local_codes_cache", JSON.stringify(rows));
+  $("connLbl").textContent = "متصل (Supabase Realtime)";
+  render();
+}
+
+function subscribeRealtime(){
+  if(!sb) return;
+  if(channel) sb.removeChannel(channel);
+  channel = sb.channel("discount-codes-sync")
+    .on("postgres_changes",{event:"*",schema:"public",table:"discount_codes"},()=>loadRows())
+    .subscribe();
+}
+
+function openEdit(row=null){
+  editingId = row?.id ?? null;
+  $("modalTitle").textContent = editingId ? "تعديل كود خصم" : "إضافة كود خصم";
+  $("fAr").value = row?.name_ar ?? "";
+  $("fEn").value = row?.name_en ?? "";
+  $("fCode").value = row?.code ?? "";
+  $("fPct").value = row?.discount_pct ?? 10;
+  $("fCat").value = row?.category ?? "beauty";
+  $("fActive").value = String(row?.is_active ?? true);
+  $("editModal").classList.add("open");
+}
+
+async function saveRow(){
+  const payload = {
+    name_ar: $("fAr").value.trim(),
+    name_en: $("fEn").value.trim(),
+    code: $("fCode").value.trim().toUpperCase(),
+    discount_pct: Number($("fPct").value) || 10,
+    category: $("fCat").value,
+    is_active: $("fActive").value === "true"
+  };
+  if(!payload.code || (!payload.name_ar && !payload.name_en)){
+    setStatus("أدخل الكود واسماً عربياً أو إنجليزياً.", "err");
+    return;
+  }
+  if(!sb){
+    if(editingId){
+      rows = rows.map(r => r.id === editingId ? {...r,...payload} : r);
+    } else {
+      rows.unshift({...payload, id:"local-"+Date.now(), usage_count:0});
+    }
+    localStorage.setItem("local_codes_cache", JSON.stringify(rows));
+    $("editModal").classList.remove("open");
+    render();
+    setStatus("تم الحفظ محلياً (اربط Supabase لمزامنة الأجهزة).", "ok");
+    return;
+  }
+  const res = editingId
+    ? await sb.from("discount_codes").update(payload).eq("id", editingId)
+    : await sb.from("discount_codes").insert(payload);
+  if(res.error){ setStatus("خطأ الحفظ: " + res.error.message, "err"); return; }
+  $("editModal").classList.remove("open");
+  setStatus("تم الحفظ وتثبيت التعديل على السحابة.", "ok");
+  await loadRows();
+}
+
+$("grid").addEventListener("click", async e => {
+  const copyId = e.target.dataset.copy;
+  const editId = e.target.dataset.edit;
+  const delId = e.target.dataset.del;
+  const row = rows.find(r => String(r.id) === String(copyId || editId || delId));
+  if(!row) return;
+
+  if(copyId){
+    try{ await navigator.clipboard.writeText(row.code); }catch{}
+    const nextCount = (Number(row.usage_count)||0) + 1;
+    row.usage_count = nextCount;
+    render();
+    setStatus(`تم نسخ الكود: ${row.code}`, "ok");
+    if(sb) await sb.from("discount_codes").update({usage_count: nextCount}).eq("id", row.id);
+    else localStorage.setItem("local_codes_cache", JSON.stringify(rows));
+  } else if(editId){
+    openEdit(row);
+  } else if(delId){
+    if(!confirm(`حذف الكود ${row.code}؟`)) return;
+    if(sb){
+      const { error } = await sb.from("discount_codes").delete().eq("id", row.id);
+      if(error){ setStatus("تعذر الحذف: " + error.message, "err"); return; }
+      await loadRows();
+    } else {
+      rows = rows.filter(r => r.id !== row.id);
+      localStorage.setItem("local_codes_cache", JSON.stringify(rows));
+      render();
+    }
+    setStatus("تم حذف الكود.", "ok");
+  }
+});
+
+$("filters").addEventListener("click", e => {
+  const btn = e.target.closest(".chip");
+  if(!btn) return;
+  activeFilter = btn.dataset.filter;
+  document.querySelectorAll(".chip").forEach(c => c.classList.toggle("active", c === btn));
+  render();
+});
+
+$("q").addEventListener("input", render);
+$("addBtn").onclick = () => openEdit();
+$("closeEditBtn").onclick = () => $("editModal").classList.remove("open");
+$("saveBtn").onclick = saveRow;
+$("refreshBtn").onclick = loadRows;
+$("seedBtn").onclick = async () => {
+  if(!sb){ setStatus("اربط Supabase أولاً من الإعدادات.", "err"); return; }
+  try{ await seedIfEmpty(true); await loadRows(); }
+  catch(err){ setStatus(err.message, "err"); }
+};
+
+$("settingsBtn").onclick = () => {
+  const cfg = getConfig();
+  $("sbUrl").value = cfg.url.includes("PASTE_") ? "" : cfg.url;
+  $("sbKey").value = cfg.key.includes("PASTE_") ? "" : cfg.key;
+  $("settingsModal").classList.add("open");
+};
+$("closeSettingsBtn").onclick = () => $("settingsModal").classList.remove("open");
+$("saveSettingsBtn").onclick = async () => {
+  localStorage.setItem("sb_url", $("sbUrl").value.trim());
+  localStorage.setItem("sb_key", $("sbKey").value.trim());
+  $("settingsModal").classList.remove("open");
+  await initSupabase();
+};
+
+$("exportBtn").onclick = () => {
+  if(!window.XLSX) return;
+  const sheet = XLSX.utils.aoa_to_sheet([
+    ["الاسم بالعربي","الاسم بالإنجليزية","كود الخصم","نسبة الخصم","التصنيف","الاستخدام"],
+    ...rows.map(r => [r.name_ar,r.name_en,r.code,r.discount_pct,r.category,r.usage_count])
+  ]);
+  const book = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(book, sheet, "discount_codes");
+  XLSX.writeFile(book, "discount-codes.xlsx");
+};
+
+$("file").addEventListener("change", async ev => {
+  const file = ev.target.files?.[0];
+  if(!file || !window.XLSX) return;
+  const buf = await file.arrayBuffer();
+  const wb = XLSX.read(buf, {type:"array"});
+  const data = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {header:1, defval:""});
+  const records = data.slice(1).map(r => ({
+    name_ar: String(r[0]??"").trim(),
+    name_en: String(r[1]??"").trim(),
+    code: String(r[2]??"").trim().toUpperCase(),
+    discount_pct: Number(r[3]) || 10,
+    category: ["beauty","fashion","tech"].includes(String(r[4]).trim()) ? String(r[4]).trim() : "beauty",
+    is_active: true,
+    usage_count: Number(r[5]) || 0
+  })).filter(r => r.code && (r.name_ar || r.name_en));
+  if(!records.length){ setStatus("لم يتم العثور على صفوف صالحة.", "err"); return; }
+  if(sb){
+    const { error } = await sb.from("discount_codes").insert(records);
+    if(error){ setStatus("فشل الاستيراد: " + error.message, "err"); return; }
+    await loadRows();
+  } else {
+    rows = [...records.map((x,i)=>({...x,id:"imp-"+Date.now()+"-"+i})), ...rows];
+    localStorage.setItem("local_codes_cache", JSON.stringify(rows));
+    render();
+  }
+  setStatus(`تم استيراد ${records.length} كود.`, "ok");
+  ev.target.value = "";
+});
+
+async function initSupabase(){
+  const cfg = getConfig();
+  if(!cfg.valid || !window.supabase){ sb = null; await loadRows(); return; }
+  sb = window.supabase.createClient(cfg.url, cfg.key);
+  try{ await seedIfEmpty(false); }catch(err){ setStatus("تنبيه البذر: " + err.message, "err"); }
+  await loadRows();
+  subscribeRealtime();
+}
+
+initSupabase();
+</script>
+</body>
+</html>
